@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0f17">
+<title>Beat Snake</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Beat Snake game area"></canvas>
+  <div id="hud">
+    <div class="hud-left"><div id="score">0</div><div id="mult">×1 · 115 BPM</div></div>
+    <div class="hud-right">
+      <div id="beatdots"><i></i><i></i><i></i><i></i></div>
+      <div id="dashbar"><div id="dashfill"></div></div>
+    </div>
+  </div>
+  <button id="dashBtn" class="btn">DASH</button>
+  <div id="toast" class="toast"></div>
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <h1 id="ovTitle">Beat Snake</h1>
+      <p id="ovText">The snake moves <b>one tile per beat</b>. Collect orbs, grow, and survive. Press <b>Space / DASH on the downbeat</b> (every 4th beat) to slice through red hazards.</p>
+      <div class="keys">
+        <span><b>WASD / Arrows / Swipe</b> steer</span>
+        <span><b>Space / DASH</b> downbeat dash</span>
+        <span><b>4 beat dots</b> show the bar</span>
+        <span><b>R</b> restart</span>
+      </div>
+      <button id="ovBtn" class="btn big">Start the Beat</button>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

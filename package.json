@@ -1,0 +1,12 @@
+{
+  "name": "web-games-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Eleven dependency-free HTML5 games (six mashups + five classics) in one static monorepo.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node scripts/smoke-test.js",
+    "split": "./scripts/split-repos.sh"
+  },
+  "license": "Apache-2.0"
+}

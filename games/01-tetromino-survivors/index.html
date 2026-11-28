@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0f17">
+<title>Tetromino Survivors</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Tetromino Survivors game area"></canvas>
+
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hpbar"><div id="hpfill"></div></div>
+      <div class="hud-row"><span id="wave">WAVE 1</span><span id="score">0</span></div>
+    </div>
+    <div class="hud-right">
+      <button id="bagBtn" class="btn" aria-label="Open backpack">🎒 <span id="bagCount">0</span></button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="panel">
+      <h1 id="ovTitle">Tetromino Survivors</h1>
+      <p id="ovText">Auto-fire is always on. Collect tetromino drops, then pack them into your backpack. Adjacent matching pieces merge and overcharge.</p>
+      <div class="keys">
+        <span><b>WASD / Arrows</b> move</span>
+        <span><b>E / 🎒</b> backpack (slow-mo)</span>
+        <span><b>R</b> rotate piece</span>
+        <span><b>Click / Tap</b> place</span>
+      </div>
+      <button id="ovBtn" class="btn big">Play</button>
+      <p class="small">Touch: drag the left stick to move, tap 🎒 to pack.</p>
+    </div>
+  </div>
+
+  <button id="rotBtn" class="btn hidden" aria-label="Rotate selected piece">⟳ Rotate</button>
+
+  <div id="stick" class="stick hidden"><div id="knob"></div></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0f17">
+<title>Match Defense</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Match Defense game area"></canvas>
+  <div id="hud">
+    <div class="hud-left">
+      <div id="wave">WAVE 1</div>
+      <div class="hpbar"><div id="hpfill"></div></div>
+      <div id="score">0</div>
+    </div>
+    <div class="hud-right"><div id="combo">COMBO ×1</div></div>
+  </div>
+  <div id="toast" class="toast"></div>
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <h1 id="ovTitle">Match Defense</h1>
+      <p id="ovText">Enemies march toward your base. Your towers <b>are</b> the match-3 grid: swap adjacent tiles to match 3+ and every matched tower fires. Matches of 4+ and same-colour neighbours upgrade tower tiers.</p>
+      <div class="keys">
+        <span><b>Click / Tap</b> select tile</span>
+        <span><b>Click adjacent</b> swap</span>
+        <span><b>Drag</b> also swaps</span>
+        <span><b>R</b> restart</span>
+      </div>
+      <button id="ovBtn" class="btn big">Defend</button>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

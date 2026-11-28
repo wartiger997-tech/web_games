@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check every game
+        run: |
+          for f in games/*/game.js; do node --check "$f"; done
+      - name: Headless smoke test
+        run: npm test
+      - name: Verify every game has a plan + standalone config
+        run: |
+          for d in games/*/; do
+            test -f "$d/PLAN.md" || { echo "missing PLAN.md in $d"; exit 1; }
+            test -f "$d/vercel.json" || { echo "missing vercel.json in $d"; exit 1; }
+            test -f "$d/index.html" || { echo "missing index.html in $d"; exit 1; }
+          done

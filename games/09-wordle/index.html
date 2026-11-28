@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0f17">
+<title>Wordle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">WORDLE<span class="dot">.</span></div>
+    <div class="modes">
+      <button data-mode="daily" class="mode active">Daily</button>
+      <button data-mode="endless" class="mode">Endless</button>
+      <button id="statsBtn" class="mode" aria-label="Statistics">📊</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="board" role="grid" aria-label="Guess grid"></div>
+    <div id="keyboard"></div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="overlay" class="overlay">
+    <div class="panel">
+      <h1 id="ovTitle">Wordle</h1>
+      <p id="ovText">Guess the 5-letter word in 6 tries. Green = right letter, right spot. Yellow = wrong spot. Gray = not in the word.</p>
+      <div id="ovStats" class="ovstats"></div>
+      <button id="ovBtn" class="btn big">Play</button>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

@@ -8,9 +8,13 @@ export default function Home() {
   return (
     <main className="hub">
       <header className="hero">
-        <h1>
-          Web Games <span>Arcade</span>
-        </h1>
+        <div className="brand-row">
+          <img className="brand-logo" src="/icon.svg" width={56} height={56} alt="Arcade Eleven logo" />
+          <div>
+            <p className="eyebrow">11 games · one arcade</p>
+            <h1>Arcade <span>Eleven</span></h1>
+          </div>
+        </div>
         <p>
           Eleven complete HTML5 games — six two-mechanic mashups and five fast-to-ship classics.
           Built with TypeScript, a fixed-timestep engine, Preact HUDs and a Next.js shell.

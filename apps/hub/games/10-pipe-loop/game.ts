@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { loadNumber, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Deps { stage: Stage; input: Input; audio: AudioKit; ui: UI }
 
@@ -43,6 +44,20 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let started = false;
   let hover: number | null = null;
   let bestMoves = loadNumber('pipe-best-1', 0);
+  let hintCount = 0;
+  let freeRotations = 0;
+  let solution: number[] = [];
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'hint', name: 'Circuit Hint', desc: 'Auto-fix 1 tile at level start', max: 3, cost: 30 },
+    { id: 'free', name: 'Free Rotation', desc: '+1 rotation that costs no move', max: 3, cost: 25 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    hintCount = levels.hint ?? 0;
+    freeRotations = levels.free ?? 0;
+  };
 
   const layout = () => {
     const size = Math.floor(Math.min(stage.width * 0.94, stage.height * 0.66));
@@ -113,6 +128,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     conn[sink] |= EBit;
     fixed[src] = true;
     fixed[sink] = true;
+    solution = conn.slice();
 
     let guard = 0;
     do {
@@ -130,6 +146,16 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     elapsed = 0;
     started = false;
     hover = null;
+    if (hintCount > 0) {
+      const candidates: number[] = [];
+      for (let i = 0; i < N * N; i++) if (!fixed[i]) candidates.push(i);
+      for (let k = 0; k < hintCount && candidates.length; k++) {
+        const j = Math.floor(Math.random() * candidates.length);
+        const i = candidates.splice(j, 1)[0];
+        conn[i] = solution[i];
+        spin[i] = 0;
+      }
+    }
     bestMoves = loadNumber('pipe-best-' + level, 0);
     connected = computeConnected();
     updateHud();
@@ -164,6 +190,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       bestMoves = moves;
       saveNumber('pipe-best-' + level, moves);
     }
+    const cores = progression.award({ score: Math.max(1, 6 - moves), level });
     audio.win();
     const s = Math.floor(elapsed);
     ui.setOverlay({
@@ -174,6 +201,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'LEVEL', value: level },
         { label: 'MOVES', value: moves },
         { label: 'TIME', value: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Next Level →',
       onButton: () => {
@@ -188,7 +216,8 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     if (phase !== 'playing' || fixed[i]) return;
     conn[i] = rotCW(conn[i]);
     spin[i] = -Math.PI / 2;
-    moves++;
+    if (freeRotations > 0) freeRotations--;
+    else moves++;
     started = true;
     connected = computeConnected();
     audio.tone({ freq: 420 + (conn[i] % 4) * 40, dur: 0.04, type: 'square', vol: 0.02 });
@@ -316,6 +345,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     else if (key === 'enter' && phase !== 'playing') start();
   });
 
+  progression = attachProgression(ui, {
+    gameId: 'pipe-loop',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => Math.max(1, 5 - Math.min(5, result.score)) + (result.level ?? 1),
+  });
+  progression.refresh();
   gen();
   showMenu();
   return { update, draw };

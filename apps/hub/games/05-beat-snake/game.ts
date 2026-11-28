@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Point { x: number; y: number }
 interface Hazard extends Point { spin: number }
@@ -37,6 +38,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let shake = 0;
   let swipe: Point | null = null;
   let best = loadNumber('beat-snake-best', 0);
+  let dashMax = 8;
+  let startInterval = 0.52;
+  let scoreMult = 1;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'cooldown', name: 'Quick Dash', desc: '-1 beat dash cooldown per level', max: 4, cost: 25 },
+    { id: 'slow', name: 'Slow Start', desc: '+0.02 s starting beat interval', max: 5, cost: 20 },
+    { id: 'score', name: 'Score Core', desc: '+10% score per level', max: 5, cost: 20 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    dashMax = Math.max(4, 8 - (levels.cooldown ?? 0));
+    startInterval = 0.52 + (levels.slow ?? 0) * 0.02;
+    scoreMult = 1 + (levels.score ?? 0) * 0.1;
+  };
 
   const layout = () => {
     const cell = Math.max(10, Math.floor(Math.min((stage.width - 26) / COLS, (stage.height - 150) / ROWS)));
@@ -97,7 +114,8 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     hazards = [];
     score = 0;
     foods = 0;
-    interval = 0.52;
+    progression.refresh();
+    interval = startInterval;
     beatIndex = 0;
     dashCooldown = 0;
     dashUntil = 0;
@@ -121,6 +139,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('beat-snake-best', best);
     audio.lose();
+    const cores = progression.award({ score });
     ui.setOverlay({
       title: 'Off Beat',
       text: 'Hit ' + reason + '. Dashes only work on the downbeat — watch the four dots.',
@@ -128,6 +147,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       stats: [
         { label: 'SCORE', value: score },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: start,
@@ -151,7 +171,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   const dash = () => {
     if (phase !== 'playing') return;
     if (!canDash()) { ui.toast('Wait for the downbeat', 900); return; }
-    dashCooldown = 8;
+    dashCooldown = dashMax;
     dashUntil = audio.now() + interval * 1.15;
     particles.burst(snake[0].x + 0.5, snake[0].y + 0.5, '#a78bfa', 14);
     audio.tone({ freq: 880, dur: 0.12, type: 'sawtooth', vol: 0.05, slideTo: 220 });
@@ -184,7 +204,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     if (grow) {
       foods++;
       const mult = 1 + Math.floor(foods / 5);
-      score += 10 * mult;
+      score += Math.round(10 * mult * scoreMult);
       particles.burst(head.x + 0.5, head.y + 0.5, '#5eead4', 10);
       audio.tone({ freq: 660 + (foods % 5) * 60, dur: 0.08, type: 'triangle', vol: 0.04 });
       if (foods % 4 === 0) interval = Math.max(0.26, interval * 0.94);
@@ -379,6 +399,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   };
   stage.canvas.addEventListener('pointerup', onPointerUp);
 
+  progression = attachProgression(ui, {
+    gameId: 'beat-snake',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => Math.max(1, Math.floor(result.score / 60)),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
   return { update, draw };

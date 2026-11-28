@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Spike { side: 'L' | 'R'; y: number; h: number }
 interface Target { side: 'L' | 'R'; y: number; alive: boolean; pulse: number }
@@ -40,6 +41,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let rightY = 0;
   let targetY = 0;
   let best = loadNumber('flappy-paddle-best', 0);
+  let paddleH = 88;
+  let startLives = 3;
+  let targetMult = 1;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'paddle', name: 'Tall Paddle', desc: '+6 px paddle height per level', max: 5, cost: 20 },
+    { id: 'life', name: 'Extra Life', desc: '+1 starting life per level', max: 2, cost: 45 },
+    { id: 'target', name: 'Target Value', desc: '+10% target score per level', max: 5, cost: 25 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    paddleH = 88 + (levels.paddle ?? 0) * 6;
+    startLives = 3 + (levels.life ?? 0);
+    targetMult = 1 + (levels.target ?? 0) * 0.1;
+  };
 
   const updateHud = () => {
     ui.setHud({
@@ -102,6 +119,8 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     targetY = stage.height * 0.5;
     leftY = targetY;
     rightY = targetY;
+    progression.refresh();
+    lives = startLives;
     buildLevel();
     resetBall();
     phase = 'playing';
@@ -116,6 +135,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('flappy-paddle-best', best);
     audio.lose();
+    const cores = progression.award({ score, level });
     ui.setOverlay({
       title: 'Game Over',
       text: 'Bounce off paddles to raise the multiplier, then clear every target.',
@@ -124,6 +144,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'LEVEL', value: level },
         { label: 'SCORE', value: score },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: start,
@@ -196,7 +217,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     const LW = 16;
     const RW = stage.width - 30;
     const PW = 14;
-    const PH = 88;
+    const PH = paddleH;
 
     if (ball.x - ball.r < 6) { ball.x = 6 + ball.r; ball.vx = Math.abs(ball.vx); }
     if (ball.x + ball.r > stage.width - 6) { ball.x = stage.width - 6 - ball.r; ball.vx = -Math.abs(ball.vx); }
@@ -231,7 +252,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       const tx = t.side === 'L' ? 36 : stage.width - 36;
       if (Math.hypot(ball.x - tx, ball.y - t.y) < ball.r + 15) {
         t.alive = false;
-        const pts = 50 * mult;
+        const pts = Math.round(50 * mult * targetMult);
         score += pts;
         particles.burst(tx, t.y, '#facc15', 16);
         audio.tone({ freq: 880, dur: 0.09, type: 'triangle', vol: 0.035 });
@@ -399,6 +420,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     else if (key === 'enter' && phase !== 'playing') start();
   });
 
+  progression = attachProgression(ui, {
+    gameId: 'flappy-paddle',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => (result.level ?? 1) * 2 + Math.floor(result.score / 150),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
   return { update: step, draw };

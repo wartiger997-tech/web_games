@@ -1,4 +1,4 @@
-# Web Games Arcade
+# Arcade Eleven
 
 Eleven complete HTML5 games — six two-mechanic mashups and five classic clones — built as a **single Next.js application**. No iframe, no static HTML game shells, no Vite build step: every game is a TypeScript module mounted directly into a Next.js client component.
 
@@ -81,6 +81,17 @@ Game state never lives in React state, so there are no re-render storms or input
 | `storage.ts` | safe localStorage helpers |
 
 ---
+
+## Progression
+
+Every game has a persistent **core-upgrade tree** stored in `localStorage`:
+
+- Earn **cores** at the end of a run (score / floor / wave dependent).
+- Open **⚙ Upgrades** from the HUD or any menu / game-over panel.
+- Each game has 2–3 upgrades that change its core mechanic (extra life, wider paddle, +ATK, extra Wordle guess, starting mass, etc.).
+- Upgrades are permanent per browser and apply immediately on the next run.
+
+The shared implementation lives in `packages/ui/src/progression.ts` and injects the upgrade button/panel into every game automatically.
 
 ## Testing
 

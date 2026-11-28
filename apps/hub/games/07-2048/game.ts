@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { clamp, loadNumber, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 type Dir = 'left' | 'right' | 'up' | 'down';
 type Phase = 'menu' | 'playing' | 'won' | 'over';
@@ -51,6 +52,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let board: (Tile | null)[][] = [];
   let score = 0;
   let best = loadNumber('2048-best', 0);
+  let scoreMult = 1;
+  let fourChance = 0.1;
+  let extraTiles = 0;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'score', name: 'Score Core', desc: '+10% score per level', max: 5, cost: 20 },
+    { id: 'four', name: 'Lucky Four', desc: '+5% chance to spawn a 4', max: 4, cost: 25 },
+    { id: 'head', name: 'Head Start', desc: 'Start with +1 random tile', max: 2, cost: 40 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    scoreMult = 1 + (levels.score ?? 0) * 0.1;
+    fourChance = 0.1 + (levels.four ?? 0) * 0.05;
+    extraTiles = levels.head ?? 0;
+  };
   let phase: Phase = 'menu';
   let won = false;
   let keepPlaying = false;
@@ -88,8 +105,10 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     won = false;
     keepPlaying = false;
     phase = 'playing';
+    progression.refresh();
     addRandom();
     addRandom();
+    for (let i = 0; i < extraTiles; i++) addRandom();
     ui.setOverlay(null);
     updateHud();
     audio.click();
@@ -100,7 +119,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!board[y][x]) empty.push([x, y]);
     if (!empty.length) return;
     const [x, y] = empty[Math.floor(Math.random() * empty.length)];
-    board[y][x] = newTile(Math.random() < 0.9 ? 2 : 4, x, y);
+    board[y][x] = newTile(Math.random() < fourChance ? 4 : 2, x, y);
   };
 
   const lines = (dir: Dir): [number, number][][] => {
@@ -127,6 +146,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   const gameOver = () => {
     phase = 'over';
     audio.lose();
+    const cores = progression.award({ score });
     ui.setOverlay({
       title: 'Game Over',
       text: 'No moves left.',
@@ -134,6 +154,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       stats: [
         { label: 'SCORE', value: score },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: start,
@@ -205,7 +226,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     }
 
     if (!moved) return;
-    score += gained;
+    score += Math.round(gained * scoreMult);
     if (gained) audio.merge(Math.log2(gained));
     addRandom();
     updateHud();
@@ -326,6 +347,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   board = Array.from({ length: N }, () => Array<Tile | null>(N).fill(null));
   addRandom();
   addRandom();
+  progression = attachProgression(ui, {
+    gameId: '2048',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => Math.max(1, Math.floor(result.score / 300)),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
 

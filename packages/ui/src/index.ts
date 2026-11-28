@@ -37,12 +37,35 @@ export interface OverlayState {
   stats?: Stat[];
   buttonLabel?: string;
   onButton?: () => void;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
   tone?: 'win' | 'lose';
+}
+
+export interface UpgradeView {
+  id: string;
+  name: string;
+  desc: string;
+  level: number;
+  max: number;
+  cost: number;
+  maxed: boolean;
+  affordable: boolean;
+}
+
+export interface UpgradeState {
+  title: string;
+  cores: number;
+  upgrades: UpgradeView[];
+  onBuy: (id: string) => void;
+  onClose: () => void;
 }
 
 export interface UI {
   setHud: (state: HudState) => void;
   setOverlay: (state: OverlayState | null) => void;
+  showUpgrades: (state: UpgradeState) => void;
+  hideUpgrades: () => void;
   toast: (message: string, ms?: number) => void;
   destroy: () => void;
 }
@@ -89,25 +112,54 @@ function Overlay({ state }: { state: OverlayState }) {
         ${state.stats.map((stat) => html`<${StatView} key=${String(stat.label || stat.value)} stat=${stat} />`)}
       </div>` : null}
       <button class="wg-btn primary big" onClick=${state.onButton}>${state.buttonLabel || 'Play'}</button>
+      ${state.secondaryLabel ? html`<button class="wg-btn wg-secondary" onClick=${state.onSecondary}>${state.secondaryLabel}</button>` : null}
     </div>
   </div>`;
 }
 
-function App({ hud, overlay, toast }: { hud: HudState; overlay: OverlayState | null; toast: { message: string; visible: boolean } }) {
+function UpgradePanel({ state }: { state: UpgradeState }) {
+  return html`<div class="wg-overlay wg-upgrade-overlay">
+    <div class="wg-panel wg-upgrade-panel" role="dialog" aria-modal="true">
+      <h1>${state.title}</h1>
+      <p><b>${state.cores}</b> cores available · earn more by playing</p>
+      <div class="wg-upgrades">
+        ${state.upgrades.map((u) => html`<div class="wg-upgrade" key=${u.id}>
+          <div class="wg-upgrade-info">
+            <b>${u.name}</b>
+            <span>${u.desc}</span>
+          </div>
+          <div class="wg-upgrade-side">
+            <span class="wg-level">${u.level}/${u.max}</span>
+            <button
+              class="wg-btn"
+              disabled=${u.maxed || !u.affordable}
+              onClick=${() => state.onBuy(u.id)}
+            >${u.maxed ? 'MAX' : u.cost + ' ◈'}</button>
+          </div>
+        </div>`)}
+      </div>
+      <button class="wg-btn primary big" onClick=${state.onClose}>Close</button>
+    </div>
+  </div>`;
+}
+
+function App({ hud, overlay, toast, upgrade }: { hud: HudState; overlay: OverlayState | null; toast: { message: string; visible: boolean }; upgrade: UpgradeState | null }) {
   return html`<div class="wg-ui">
     <${Hud} state=${hud} />
     <div class=${'wg-toast' + (toast.visible ? ' on' : '')}>${toast.message}</div>
     ${overlay ? html`<${Overlay} state=${overlay} />` : null}
+    ${upgrade ? html`<${UpgradePanel} state=${upgrade} />` : null}
   </div>`;
 }
 
 export function createUI(root: HTMLElement): UI {
   let hud: HudState = {};
   let overlay: OverlayState | null = null;
+  let upgrade: UpgradeState | null = null;
   const toast = { message: '', visible: false };
   let toastTimer = 0;
 
-  const paint = () => render(html`<${App} hud=${hud} overlay=${overlay} toast=${toast} />`, root);
+  const paint = () => render(html`<${App} hud=${hud} overlay=${overlay} toast=${toast} upgrade=${upgrade} />`, root);
 
   paint();
 
@@ -118,6 +170,14 @@ export function createUI(root: HTMLElement): UI {
     },
     setOverlay(state) {
       overlay = state;
+      paint();
+    },
+    showUpgrades(state) {
+      upgrade = state;
+      paint();
+    },
+    hideUpgrades() {
+      upgrade = null;
       paint();
     },
     toast(message, ms = 1500) {
@@ -136,3 +196,4 @@ export function createUI(root: HTMLElement): UI {
     },
   };
 }
+export * from './progression';

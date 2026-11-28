@@ -202,3 +202,28 @@ footer code {
   .hub { padding: 32px 14px 48px; }
   .game-bar { gap: 8px; padding: 8px 10px; }
 }
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+.brand-logo {
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px #22304a, 0 18px 40px -18px #5eead455;
+}
+
+.eyebrow {
+  margin: 0 0 2px;
+  font: 10px ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.brand-row h1 {
+  margin: 0;
+}

@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Block {
   x: number;
@@ -65,6 +66,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let stuck = true;
   let launchAngle = -Math.PI / 2;
   let best = loadNumber('merge-breaker-best', 0);
+  let paddleBonus = 0;
+  let startLives = 3;
+  let scoreMult = 1;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'paddle', name: 'Wide Paddle', desc: '+8 px paddle width per level', max: 5, cost: 20 },
+    { id: 'lives', name: 'Spare Ball', desc: '+1 starting life per level', max: 2, cost: 45 },
+    { id: 'value', name: 'Merge Value', desc: '+10% merge score per level', max: 5, cost: 25 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    paddleBonus = (levels.paddle ?? 0) * 8;
+    startLives = 3 + (levels.lives ?? 0);
+    scoreMult = 1 + (levels.value ?? 0) * 0.1;
+  };
 
   const updateHud = () => {
     ui.setHud({
@@ -123,9 +140,11 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     shake = 0;
     levelClearT = 0;
     particles.clear();
-    paddle = { x: stage.width / 2, y: stage.height - 46, w: clamp(stage.width * 0.18, 84, 130), h: 12, target: stage.width / 2 };
+    paddle = { x: stage.width / 2, y: stage.height - 46, w: clamp(stage.width * 0.18, 84, 130) + paddleBonus, h: 12, target: stage.width / 2 };
     resetBall();
     spawnLevel();
+    progression.refresh();
+    lives = startLives;
     phase = 'playing';
     ui.setOverlay(null);
     updateHud();
@@ -138,6 +157,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('merge-breaker-best', best);
     audio.lose();
+    const cores = progression.award({ score, level });
     ui.setOverlay({
       title: 'Game Over',
       text: 'Equal blocks merge. 2048 clears everything nearby.',
@@ -146,6 +166,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'LEVEL', value: level },
         { label: 'SCORE', value: score.toLocaleString() },
         { label: 'BEST', value: best.toLocaleString() },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: start,
@@ -201,7 +222,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       flash: 0.2,
       dead: false,
     };
-    score += v;
+    score += Math.round(v * scoreMult);
     particles.burst(merged.x, merged.y, colorOf(v), 12);
     audio.merge(Math.log2(v));
     updateHud();
@@ -457,6 +478,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     else if (key === 'enter' && phase !== 'playing') start();
   });
 
+  progression = attachProgression(ui, {
+    gameId: 'merge-breaker',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => (result.level ?? 1) * 2 + Math.floor(result.score / 200),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
 

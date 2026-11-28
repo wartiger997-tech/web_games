@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, SpatialHash, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Cell {
   x: number;
@@ -42,6 +43,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   const cam = { x: 0, y: 0, scale: 1 };
   let maxMass = 20;
   let best = loadNumber('cell-arena-best', 0);
+  let startMass = 20;
+  let speedBonus = 1;
+  let eatBonus = 1;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'mass', name: 'Starting Mass', desc: '+5 starting mass per level', max: 5, cost: 20 },
+    { id: 'speed', name: 'Motility', desc: '+3% move speed per level', max: 5, cost: 25 },
+    { id: 'eat', name: 'Wide Mouth', desc: '+10% eat radius per level', max: 4, cost: 25 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    startMass = 20 + (levels.mass ?? 0) * 5;
+    speedBonus = 1 + (levels.speed ?? 0) * 0.03;
+    eatBonus = 1 + (levels.eat ?? 0) * 0.1;
+  };
   let shake = 0;
 
   const makeBot = (i: number): Cell => {
@@ -83,7 +100,9 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   };
 
   const start = () => {
-    player = { x: WORLD / 2, y: WORLD / 2, mass: 20, name: 'YOU', color: '#5eead4', tx: 0, ty: 0, think: 0 };
+    player = { x: WORLD / 2, y: WORLD / 2, mass: startMass, name: 'YOU', color: '#5eead4', tx: 0, ty: 0, think: 0 };
+    progression.refresh();
+    player.mass = startMass;
     bots = Array.from({ length: BOTS }, (_, i) => makeBot(i));
     pellets = Array.from({ length: PELLETS }, makePellet);
     particles.clear();
@@ -106,6 +125,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('cell-arena-best', best);
     audio.lose();
+    const cores = progression.award({ score, level: 1 });
     ui.setOverlay({
       title: 'Eaten by ' + by.name,
       text: by.name + ' had ' + Math.floor(by.mass) + ' mass.',
@@ -113,6 +133,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       stats: [
         { label: 'PEAK', value: score },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: start,
@@ -124,7 +145,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     const dy = ty - c.y;
     const d = Math.hypot(dx, dy);
     if (d < 1) return;
-    const step = Math.min(d, speedOf(c.mass) * dt);
+    const step = Math.min(d, speedOf(c.mass) * speedBonus * dt);
     c.x = clamp(c.x + (dx / d) * step, 0, WORLD);
     c.y = clamp(c.y + (dy / d) * step, 0, WORLD);
   };
@@ -190,7 +211,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       moveToward(b, b.tx, b.ty, dt);
     }
 
-    const pr = radius(player.mass);
+    const pr = radius(player.mass) * eatBonus;
     pelletHash.rebuild(pellets);
     const near = pelletHash.query(player.x, player.y, pr + 12);
     for (const p of near) {
@@ -361,7 +382,14 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     if ((key === 'r' || key === 'enter') && phase !== 'playing') start();
   });
 
-  player = { x: WORLD / 2, y: WORLD / 2, mass: 20, name: 'YOU', color: '#5eead4', tx: 0, ty: 0, think: 0 };
+  progression = attachProgression(ui, {
+    gameId: 'cell-arena',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => Math.max(1, Math.floor(result.score / 50)),
+  });
+  progression.refresh();
+  player = { x: WORLD / 2, y: WORLD / 2, mass: startMass, name: 'YOU', color: '#5eead4', tx: 0, ty: 0, think: 0 };
   bots = Array.from({ length: BOTS }, (_, i) => makeBot(i));
   pellets = Array.from({ length: PELLETS }, makePellet);
   updateHud();

@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Tile {
   power: number;
@@ -45,6 +46,20 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let hover: number | null = null;
   let cursor = { x: 0, y: 0 };
   let best = loadNumber('dungeon-sweeper-best', 0);
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'atk', name: 'Honed Blade', desc: '+1 ATK per level', max: 5, cost: 20 },
+    { id: 'shield', name: 'Ward', desc: '+4 starting shield per level', max: 5, cost: 20 },
+    { id: 'hp', name: 'Vitality', desc: '+10 max HP per level', max: 5, cost: 25 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    player.maxHp = 100 + (levels.hp ?? 0) * 10;
+    player.hp = player.maxHp;
+    player.atk = 5 + (levels.atk ?? 0);
+    player.shield = (levels.shield ?? 0) * 4;
+  };
 
   const layout = () => {
     const ts = Math.max(24, Math.floor(Math.min((stage.width - 28) / N, (stage.height - 150) / N)));
@@ -186,6 +201,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
 
   const start = () => {
     player = { hp: 100, maxHp: 100, atk: 5, shield: 0, gold: 0 };
+    progression.refresh();
     floor = 1;
     floaters = [];
     particles.clear();
@@ -205,6 +221,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, player.gold);
     saveNumber('dungeon-sweeper-best', best);
     audio.lose();
+    const cores = progression.award({ score: player.gold, level: floor });
     ui.setOverlay({
       title: 'You Died',
       text: 'ATK reduces each encounter; SHIELD is a damage pool. Loot the safe tiles.',
@@ -213,6 +230,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'FLOOR', value: floor },
         { label: 'GOLD', value: player.gold },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Try Again',
       onButton: start,
@@ -225,6 +243,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('dungeon-sweeper-best', best);
     audio.win();
+    const cores = progression.award({ score, level: 5, won: true });
     ui.setOverlay({
       title: 'Dungeon Cleared!',
       text: 'The boss is dead and the dungeon is yours.',
@@ -232,6 +251,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       stats: [
         { label: 'SCORE', value: score },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Run It Back',
       onButton: start,
@@ -423,6 +443,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     if (key === 'enter' || key === ' ') reveal(idx(cursor.x, cursor.y));
   });
 
+  progression = attachProgression(ui, {
+    gameId: 'dungeon-sweeper',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => (result.level ?? 1) * 3 + Math.floor(result.score / 30),
+  });
+  progression.refresh();
   genFloor();
   updateHud();
   showMenu();

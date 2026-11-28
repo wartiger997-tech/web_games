@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Block { x: number; w: number }
 interface Moving { x: number; w: number; dir: number }
@@ -34,6 +35,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let perfectFlash = 0;
   let dropping = false;
   let best = loadNumber('stack-tower-best', 0);
+  let perfectWindow = 4;
+  let speedMult = 1;
+  let startWidth = 180;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'perfect', name: 'Steady Hands', desc: '+1 px perfect window per level', max: 5, cost: 20 },
+    { id: 'slow', name: 'Slow Slide', desc: '-3% block speed per level', max: 5, cost: 25 },
+    { id: 'width', name: 'Wide Base', desc: '+4 px starting width per level', max: 5, cost: 20 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    perfectWindow = 4 + (levels.perfect ?? 0);
+    speedMult = 1 - (levels.slow ?? 0) * 0.03;
+    startWidth = 180 + (levels.width ?? 0) * 4;
+  };
 
   const updateHud = () => {
     if (score > best) {
@@ -65,11 +82,12 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     const w = blocks[blocks.length - 1].w;
     const fromLeft = Math.random() < 0.5;
     moving = { x: fromLeft ? 0 : stage.width - w, w, dir: fromLeft ? 1 : -1 };
-    speed = Math.min(560, 175 + blocks.length * 7);
+    speed = Math.min(560, (175 + blocks.length * 7) * speedMult);
   };
 
   const start = () => {
-    blocks = [{ x: stage.width / 2 - 90, w: 180 }];
+    blocks = [{ x: stage.width / 2 - startWidth / 2, w: startWidth }];
+    progression.refresh();
     score = 0;
     combo = 0;
     camera = 0;
@@ -88,6 +106,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   const gameOver = () => {
     phase = 'over';
     audio.lose();
+    const cores = progression.award({ score });
     ui.setOverlay({
       title: 'Tower Toppled',
       text: 'Only the overlap survives.',
@@ -96,6 +115,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'HEIGHT', value: score },
         { label: 'BEST', value: best },
         { label: 'STREAK', value: '×' + combo },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Build Again',
       onButton: start,
@@ -118,7 +138,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       return;
     }
 
-    const perfect = Math.abs(moving.x - prev.x) <= 4;
+    const perfect = Math.abs(moving.x - prev.x) <= perfectWindow;
     if (perfect) {
       combo++;
       score += 2 + combo;
@@ -244,6 +264,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     else if (key === 'enter' && phase !== 'playing') start();
   });
 
+  progression = attachProgression(ui, {
+    gameId: 'stack-tower',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => Math.max(1, Math.floor(result.score / 2)),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
   return { update, draw };

@@ -265,3 +265,96 @@
   .wg-title { font-size: 11px; }
   .wg-panel { padding: 18px; }
 }
+.wg-secondary {
+  margin-top: 8px;
+  width: 100%;
+  background: #16233a;
+}
+
+.wg-upgrade-overlay {
+  z-index: 40;
+  background: #070b12e6;
+}
+
+.wg-upgrade-panel {
+  width: min(100%, 560px);
+  max-height: 86dvh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.wg-upgrade-panel h1 {
+  text-align: center;
+}
+
+.wg-upgrade-panel > p {
+  text-align: center;
+}
+
+.wg-upgrades {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.wg-upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #0e1726;
+  border: 1px solid var(--wg-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.wg-upgrade-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wg-upgrade-info b {
+  font-size: 14px;
+}
+
+.wg-upgrade-info span {
+  font-size: 11px;
+  color: var(--wg-dim);
+  line-height: 1.35;
+}
+
+.wg-upgrade-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.wg-level {
+  font: 11px ui-monospace, monospace;
+  color: var(--wg-dim);
+}
+
+.wg-upgrade .wg-btn {
+  min-width: 64px;
+  text-align: center;
+}
+
+.wg-upgrade .wg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .wg-upgrade {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .wg-upgrade-side {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

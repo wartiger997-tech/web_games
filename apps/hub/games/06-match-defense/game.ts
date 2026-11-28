@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Tile { c: number; tier: number; pop: number; glow: number }
 interface Enemy {
@@ -46,6 +47,29 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let selected: number | null = null;
   let shake = 0;
   let best = loadNumber('match-defense-best', 0);
+  let baseBonus = 0;
+  let towerStart = 0;
+  let damageMult = 1;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'base', name: 'Fortify', desc: '+20 base HP per level', max: 5, cost: 20 },
+    { id: 'tower', name: 'Pre-Forged', desc: 'Start with +1 tower tier per level', max: 3, cost: 35 },
+    { id: 'damage', name: 'Heavy Rounds', desc: '+5% tower damage per level', max: 5, cost: 25 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    baseBonus = (levels.base ?? 0) * 20;
+    towerStart = Math.min(3, levels.tower ?? 0);
+    damageMult = 1 + (levels.damage ?? 0) * 0.05;
+    if (base) {
+      base.maxHp = 100 + baseBonus;
+      base.hp = base.maxHp;
+    }
+    for (const row of board) for (const t of row) {
+      if (t) t.tier = Math.min(4, 1 + towerStart);
+    }
+  };
 
   const layout = () => {
     const size = Math.floor(Math.min(stage.width * 0.94, stage.height * 0.44));
@@ -98,6 +122,8 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     projectiles = [];
     particles.clear();
     base = { hp: 100, maxHp: 100, x: 34 };
+    progression.refresh();
+    base.hp = base.maxHp;
     score = 0;
     wave = 1;
     elapsed = 0;
@@ -120,6 +146,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('match-defense-best', best);
     audio.lose();
+    const cores = progression.award({ score, level: wave });
     ui.setOverlay({
       title: 'Base Destroyed',
       text: 'Match 4+ and same-colour neighbours to raise tower tiers.',
@@ -128,6 +155,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'WAVE', value: wave },
         { label: 'SCORE', value: score.toLocaleString() },
         { label: 'BEST', value: best.toLocaleString() },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Defend Again',
       onButton: start,
@@ -229,7 +257,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       const x = i % COLS;
       const y = Math.floor(i / COLS);
       const t = board[y][x]!;
-      const dmg = 4 * t.tier * (1 + 0.4 * ((runLen.get(i) ?? 3) - 3));
+      const dmg = 4 * t.tier * (1 + 0.4 * ((runLen.get(i) ?? 3) - 3)) * damageMult;
       fire(x, y, t.c, dmg);
       t.pop = 1;
     }
@@ -525,6 +553,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   });
 
   makeBoard();
+  progression = attachProgression(ui, {
+    gameId: 'match-defense',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => (result.level ?? 1) * 2 + Math.floor(result.score / 150),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
   return { update, draw };

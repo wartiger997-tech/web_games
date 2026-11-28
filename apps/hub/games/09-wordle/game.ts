@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { loadJSON, saveJSON } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 interface Deps { stage: Stage; input: Input; audio: AudioKit; ui: UI }
 interface Stats { played: number; won: number; streak: number; maxStreak: number; dist: number[] }
@@ -38,6 +39,20 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let revealRow = -1;
   let revealTime = 0;
   let stats: Stats = loadJSON<Stats>('wordle-stats', { played: 0, won: 0, streak: 0, maxStreak: 0, dist: [0, 0, 0, 0, 0, 0] });
+  let maxRows = ROWS;
+  let focusCount = 0;
+  let focusLetters = new Set<number>();
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'try', name: 'Extra Try', desc: '+1 guess per level', max: 2, cost: 40 },
+    { id: 'focus', name: 'Focus', desc: 'Reveal 1 correct letter on the keyboard', max: 3, cost: 30 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    maxRows = ROWS + (levels.try ?? 0);
+    focusCount = levels.focus ?? 0;
+  };
   let toastTimer = 0;
 
   const layout = () => {
@@ -45,7 +60,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     const tile = boardW / COLS;
     const gap = Math.max(4, tile * 0.06);
     const bx = stage.width / 2 - boardW / 2;
-    const by = Math.max(70, stage.height * 0.5 - (ROWS * tile) / 2 - 30);
+    const by = Math.max(70, stage.height * 0.5 - (maxRows * tile) / 2 - 30);
     const kbH = 46;
     const kbY = stage.height - kbH * 3 - 18;
     return { boardW, tile, gap, bx, by, kbH, kbY, kbW: Math.min(stage.width * 0.96, 480) };
@@ -81,6 +96,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     results = [];
     current = '';
     revealRow = -1;
+    progression.refresh();
+    focusLetters = new Set<number>();
+    const pool = [0, 1, 2, 3, 4];
+    for (let i = 0; i < focusCount && pool.length; i++) {
+      const j = Math.floor(Math.random() * pool.length);
+      focusLetters.add(pool.splice(j, 1)[0]);
+    }
     phase = 'playing';
     ui.setOverlay(null);
     updateHud();
@@ -117,6 +139,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       stats.streak = 0;
       audio.lose();
     }
+    const cores = progression.award({ score: won ? 100 : guesses.length, won });
     saveJSON('wordle-stats', stats);
     phase = won ? 'won' : 'lost';
     const winPct = stats.played ? Math.round((stats.won / stats.played) * 100) : 0;
@@ -129,6 +152,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'WIN %', value: winPct },
         { label: 'STREAK', value: stats.streak },
         { label: 'MAX', value: stats.maxStreak },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: () => newGame(mode),
@@ -150,7 +174,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     const wonNow = guesses[guesses.length - 1] === answer;
     audio.tone({ freq: wonNow ? 880 : 440, dur: 0.08, type: 'triangle', vol: 0.03 });
     if (wonNow) finish(true);
-    else if (guesses.length >= ROWS) finish(false);
+    else if (guesses.length >= maxRows) finish(false);
     updateHud();
   };
 
@@ -171,6 +195,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         if (!status[ch] || rank[s] > rank[status[ch]]) status[ch] = s;
       }
     });
+    for (const i of focusLetters) status[answer[i]] = 'correct';
     return status;
   };
 
@@ -197,7 +222,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
 
     const gap = L.gap;
     const tile = L.tile - gap;
-    for (let r = 0; r < ROWS; r++) {
+    for (let r = 0; r < maxRows; r++) {
       for (let c = 0; c < COLS; c++) {
         const x = L.bx + c * L.tile + gap / 2;
         const y = L.by + r * L.tile + gap / 2;
@@ -280,6 +305,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     }
   });
 
+  progression = attachProgression(ui, {
+    gameId: 'wordle',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => (result.won ? 3 : 1),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
   return { update, draw };

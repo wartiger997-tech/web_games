@@ -1,6 +1,7 @@
 import type { AudioKit, Input, Stage } from '@webgames/engine';
 import { Particles, clamp, loadNumber, rand, saveNumber } from '@webgames/engine';
 import type { UI } from '@webgames/ui';
+import { attachProgression, type UpgradeDef } from '@webgames/ui';
 
 type PieceType = 'R' | 'B' | 'G' | 'Y' | 'P';
 interface Piece { type: PieceType; cells: [number, number][]; tier: number }
@@ -68,6 +69,22 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   let hudTimer = 0;
   let stats: Stats = { dmg: 10, rate: 0.42, multi: 1, pierce: 0, maxHp: 100, regen: 0, color: '#5eead4' };
   let best = loadNumber('tetromino-best', 0);
+  let magnetBonus = 0;
+  let progression: ReturnType<typeof attachProgression>;
+
+  const UPGRADES: UpgradeDef[] = [
+    { id: 'vitality', name: 'Reinforced Suit', desc: '+10 max HP per level', max: 5, cost: 20 },
+    { id: 'power', name: 'Overclock', desc: '+1.5 weapon damage per level', max: 5, cost: 25 },
+    { id: 'magnet', name: 'Scavenger', desc: '+20 pickup magnet radius per level', max: 4, cost: 20 },
+  ];
+
+  const applyUpgrades = (levels: Record<string, number>) => {
+    stats = computeStats();
+    stats.maxHp += (levels.vitality ?? 0) * 10;
+    stats.dmg += (levels.power ?? 0) * 1.5;
+    magnetBonus = (levels.magnet ?? 0) * 20;
+    if (player) player.hp = Math.min(player.hp || stats.maxHp, stats.maxHp);
+  };
 
   const makePiece = (type?: PieceType): Piece => {
     const cells = SHAPES[Math.floor(Math.random() * SHAPES.length)].map(([x, y]) => [x, y] as [number, number]);
@@ -136,6 +153,8 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     particles.clear();
     stats = computeStats();
     player.hp = stats.maxHp;
+    progression.refresh();
+    player.hp = stats.maxHp;
     phase = 'playing';
     ui.setOverlay(null);
     updateHud();
@@ -149,6 +168,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
     best = Math.max(best, score);
     saveNumber('tetromino-best', best);
     audio.lose();
+    const cores = progression.award({ score, level: wave });
     ui.setOverlay({
       title: 'Run Over',
       text: 'Pack matching tetrominoes next to each other to overcharge them.',
@@ -157,6 +177,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
         { label: 'WAVE', value: wave },
         { label: 'SCORE', value: score },
         { label: 'BEST', value: best },
+        { label: 'CORES', value: '+' + cores, color: '#facc15' },
       ],
       buttonLabel: 'Play Again',
       onButton: start,
@@ -350,7 +371,7 @@ export function createGame({ stage, input, audio, ui }: Deps) {
       p.life -= sdt;
       p.bob += sdt * 4;
       const d = Math.hypot(player.x - p.x, player.y - p.y);
-      if (d < 110 && d > 0) {
+      if (d < 110 + magnetBonus && d > 0) {
         p.x += ((player.x - p.x) / d) * 260 * sdt;
         p.y += ((player.y - p.y) / d) * 260 * sdt;
       }
@@ -585,6 +606,13 @@ export function createGame({ stage, input, audio, ui }: Deps) {
   });
 
   grid = Array.from({ length: ROWS }, () => Array<Piece | null>(COLS).fill(null));
+  progression = attachProgression(ui, {
+    gameId: 'tetromino-survivors',
+    upgrades: UPGRADES,
+    apply: applyUpgrades,
+    coresForRun: (result) => Math.max(1, Math.floor(result.score / 80) + (result.level ?? 1)),
+  });
+  progression.refresh();
   updateHud();
   showMenu();
   return { update, draw };

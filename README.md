@@ -1,122 +1,138 @@
 # Web Games Arcade
 
-Eleven complete, dependency-free HTML5 games in one static monorepo.
+Eleven complete HTML5 games — six two-mechanic mashups and five classic clones — rebuilt on a **TypeScript + Vite + shared engine + Preact HUD + Next.js** stack.
 
-| # | Game | Mashup / Clone | Folder |
-|---|------|----------------|--------|
-| 01 | Tetromino Survivors | Vampire Survivors + Tetris | `games/01-tetromino-survivors/` |
-| 02 | Merge Breaker | Suika + Brick Breaker | `games/02-merge-breaker/` |
-| 03 | Flappy Paddle | Flappy Bird + Pong/Pinball | `games/03-flappy-paddle/` |
-| 04 | Dungeon Sweeper | Minesweeper + Roguelike | `games/04-dungeon-sweeper/` |
-| 05 | Beat Snake | Snake + Rhythm | `games/05-beat-snake/` |
-| 06 | Match Defense | Tower Defense + Match-3 | `games/06-match-defense/` |
-| 07 | 2048 | Classic clone | `games/07-2048/` |
-| 08 | Stack Tower | Stack/Timberman clone | `games/08-stack-tower/` |
-| 09 | Wordle | Classic clone | `games/09-wordle/` |
-| 10 | Pipe Loop | Loop/Pipe-connect clone | `games/10-pipe-loop/` |
-| 11 | Cell Arena | Agar.io/Slither.io bot clone | `games/11-cell-arena/` |
+| # | Game | Mashup / Clone | Stack entry |
+|---|------|----------------|-------------|
+| 01 | Tetromino Survivors | Vampire Survivors + Tetris | `games-next/01-tetromino-survivors/` |
+| 02 | Merge Breaker | Suika + Brick Breaker | `games-next/02-merge-breaker/` |
+| 03 | Flappy Paddle | Flappy Bird + Pong/Pinball | `games-next/03-flappy-paddle/` |
+| 04 | Dungeon Sweeper | Minesweeper + Roguelike | `games-next/04-dungeon-sweeper/` |
+| 05 | Beat Snake | Snake + Rhythm | `games-next/05-beat-snake/` |
+| 06 | Match Defense | Tower Defense + Match-3 | `games-next/06-match-defense/` |
+| 07 | 2048 | Classic clone | `games-next/07-2048/` |
+| 08 | Stack Tower | Stack/Timberman clone | `games-next/08-stack-tower/` |
+| 09 | Wordle | Classic clone | `games-next/09-wordle/` |
+| 10 | Pipe Loop | Loop/Pipe-connect clone | `games-next/10-pipe-loop/` |
+| 11 | Cell Arena | Agar.io/Slither.io bot clone | `games-next/11-cell-arena/` |
 
-Every game has its own `PLAN.md` (mechanics, UI, level curve, controls, portal checklist) and is **fully self-contained**: `index.html` + `style.css` + `game.js`. No bundler, no npm install, no external assets. Total repo weight is well under the 20 MB portal budget.
+The original zero-dependency vanilla builds remain in `games/` as a **rollback baseline** and for the legacy static smoke test.
 
 ---
 
-## Run locally
+## Quick start
 
 ```bash
-# any static server works
-python3 -m http.server 8080
-# open http://localhost:8080/games/01-tetromino-survivors/
+npm install
+npm run dev          # Next.js hub + builds games first → http://localhost:3000
+npm run build        # builds all 11 games into public/games/, then next build
+npm test             # legacy smoke + typecheck + build + real-DOM smoke
 ```
 
-Opening `index.html` via `file://` mostly works, but a server is recommended (audio unlock and some browsers restrict modules — we use none, so it is fine either way).
-
----
-
-## Deployment: one repo or many?
-
-Both are supported. Pick one:
-
-### Option A — one repo, one Vercel project (recommended to start)
-
-1. Push this repo to GitHub.
-2. Import it at [vercel.com/new](https://vercel.com/new).
-3. Framework preset: **Other**. Build command: **none**. Output directory: **`.`** (root).
-4. Deploy. The hub is `/`, every game is `/games/<slug>/`.
-
-`vercel.json` at the root enables clean URLs and security headers. No rewrite rules are needed because every game is a real folder with `index.html`.
-
-### Option B — one repo per game, one Vercel project per game
-
-Each `games/<slug>/` folder is a complete site. To split:
+Run a single game in isolation:
 
 ```bash
-# dry run (default): prints what would happen
-./scripts/split-repos.sh
-
-# actually create local split repos under ../web-games-split
-SPLIT_DIR=../web-games-split ./scripts/split-repos.sh --push
-# optional: push each to its own GitHub repo
-GITHUB_USER=your-user ./scripts/split-repos.sh --push
-```
-
-Then in Vercel: **Add New → Project → Import Git Repository** for each split repo. Framework **Other**, build **none**, output `.`. Each gets its own domain, e.g. `merge-breaker.vercel.app`.
-
-For per-game standalone deploys, every game folder also contains a minimal `vercel.json`, so you can drag-and-drop or `vercel deploy --prod` from inside the folder.
-
-### Option C — subpaths on one domain
-
-Already works: `your-domain.vercel.app/games/09-wordle/`. If you want clean `/wordle` paths, add rewrites to `vercel.json`:
-
-```json
-{ "rewrites": [
-  { "source": "/wordle", "destination": "/games/09-wordle/index.html" }
-] }
+npm run dev --workspace=@webgames/game-2048
+# → http://localhost:5173
 ```
 
 ---
 
-## Portal publishing checklist (implemented in every game)
+## Architecture
 
-- [x] **Fast boot** — no external requests, no images/fonts; first playable frame < 1 s, bundle < 100 KB per game.
-- [x] **Dual controls** — keyboard/mouse and touch (virtual joystick / swipe / tap) everywhere.
-- [x] **Audio unlock** — WebAudio context is created/resumed on the first pointer/key event; all SFX are synthesized (no audio files).
-- [x] **Instant restart** — one click/tap or `R` restarts from the game-over screen, no menus.
-- [x] **Responsive canvas** — devicePixelRatio-aware, letterboxed to the viewport, safe on mobile portrait/landscape.
-- [x] **Local persistence** — best score / stats in `localStorage` with try/catch (private mode safe).
-- [x] **No pointer lock, no fullscreen requirement, no server** — portal-friendly.
+```
+apps/hub/                  Next.js App Router (hub, metadata, /games/[slug])
+packages/engine/           fixed-step loop, input, audio, storage, particles,
+                           spatial hash, canvas stage, math, tween
+packages/ui/               Preact + htm HUD / overlay / toast kit + design tokens
+games-next/<slug>/         Vite + TypeScript game (src/game.ts, src/main.ts)
+scripts/build-games.mjs    builds every game → public/games/<slug>/
+scripts/smoke-next.mjs     jsdom + canvas-stub runtime test for built games
+scripts/split-repos.sh     monorepo → standalone per-game repos
+```
 
-Suggested portal order: **itch.io** (instant) → **Newgrounds** (community) → **CrazyGames** (QA + Basic Launch) → **Poki** (exclusivity decision) → **GameDistribution/GamePix** (syndication).
+### Why this stack
+
+- **TypeScript** catches integration bugs across 11 games and the shared engine.
+- **Fixed 120 Hz simulation** (240 Hz for Merge Breaker) makes physics frame-rate independent.
+- **Preact + htm** gives component HUD/overlays at ~4 KB instead of a full React runtime in every game.
+- **Next.js is only the shell** — routing, metadata and static islands. Game state never lives in React state; each game is an imperative canvas app in an iframe.
+- **No image/audio assets** — every visual is canvas/CSS, every sound is synthesized with WebAudio.
+
+### Engine highlights
+
+| Module | Purpose |
+|---|---|
+| `loop.ts` | accumulator, interpolation alpha, tab auto-pause, spiral guard |
+| `input.ts` | keyboard, pointer, touch virtual stick, swipe, action callbacks |
+| `audio.ts` | gesture-unlocked WebAudio, tone/noise/chord, shared clock for rhythm games |
+| `particles.ts` | pooled particles, zero allocation during play |
+| `spatial.ts` | uniform-grid broad phase (used by Cell Arena pellets) |
+| `canvas.ts` | DPR-aware stage, resize, client→world coordinates |
+| `storage.ts` | safe localStorage JSON/number helpers |
 
 ---
 
-## Structure
+## Deployment
 
+### A. One repo, one Vercel project (recommended)
+
+1. Import the repo at [vercel.com/new](https://vercel.com/new).
+2. Framework preset: **Next.js** (or **Other** with build `npm run build`, output `.next`).
+3. Deploy. Hub at `/`, games at `/games/<slug>/`.
+
+`vercel.json` sets the build command, output directory and security headers. `npm run build` builds all games into `public/games/` before `next build`.
+
+### B. One repo per game
+
+```bash
+GITHUB_USER=your-user SPLIT_DIR=../web-games-split ./scripts/split-repos.sh --push
 ```
-index.html               hub / arcade
-vercel.json              clean URLs + headers
-package.json             scripts (start / test / split)
-games/<slug>/
-  index.html             canvas + HUD + overlays
-  style.css              responsive shell
-  game.js                all mechanics (IIFE, no globals)
-  PLAN.md                design + level curve + QA checklist
-  vercel.json            standalone deploy config
-scripts/split-repos.sh   monorepo → per-game repos
-scripts/smoke-test.js    headless DOM/canvas runtime test
-.github/workflows/ci.yml syntax + smoke + structure checks
-```
+
+Each output is a self-contained npm workspace (`packages/engine`, `packages/ui`, `game/`) with its own `vercel.json` (`npm run build` → `game/dist`). Import each repo into Vercel separately.
+
+### C. Legacy static deploy
+
+The `games/` folders are still plain `index.html` + `style.css` + `game.js` with their own `vercel.json`, so they can be deployed from any static host without a build.
+
+---
 
 ## Testing
 
 ```bash
-npm test          # headless smoke test: boots all 11 games, runs frames,
-                  # fires keyboard/pointer events, fails on runtime errors
-node --check games/07-2048/game.js   # per-file syntax check
+npm run typecheck                 # every workspace
+npm run build:games               # all 11 Vite builds
+node scripts/smoke-next.mjs       # jsdom boot + input for built games
+node scripts/smoke-test.js        # legacy zero-build games
 ```
 
-The smoke test stubs the DOM and canvas, so it catches missing element IDs,
-null references, bad property access and per-frame exceptions without a browser.
+The jsdom harness stubs canvas 2D and WebAudio, boots the real bundles, runs animation frames, fires keyboard/pointer events and fails on uncaught errors. CI runs all of it plus structure checks.
+
+---
+
+## Migration status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | TS + Vite + engine + Preact HUD pilot (2048, Merge Breaker) | ✅ |
+| 1 | Port all 11 games | ✅ |
+| 2 | Fixed timestep, pooling, spatial hash, juice | ✅ |
+| 3 | Next.js hub, static islands, metadata, Vercel pipeline | ✅ |
+
+See `MIGRATION.md` for the detailed phase log and rollback notes.
+
+---
+
+## Portal checklist (implemented)
+
+- [x] Fast boot — 10–13 KB gzip per game, no external requests
+- [x] Dual controls — keyboard/mouse + touch (stick, swipe, tap)
+- [x] Audio unlock on first gesture, fully synthesized
+- [x] One-click restart, no menu friction
+- [x] Responsive DPR canvas, safe-area padding
+- [x] localStorage best/stats with try/catch
+- [x] No server, no pointer lock, no fullscreen requirement
 
 ## License
 
-Apache-2.0 (see `LICENSE`). Game names are used descriptively; all code and art are original.
+Apache-2.0 (see `LICENSE`). All code, art and audio are original.

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.next/
+out/
+public/games/
+*.tsbuildinfo
+.DS_Store
+.env.local

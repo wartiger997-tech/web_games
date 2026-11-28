@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,21 +15,10 @@ jobs:
         with:
           node-version: '20'
       - name: Install
-        run: npm ci
+        run: npm install
       - name: Typecheck
         run: npm run typecheck
-      - name: Build all games
-        run: npm run build:games
-      - name: New-stack real-DOM smoke test
-        run: node scripts/smoke-next.mjs
-      - name: Legacy static smoke test
-        run: node scripts/smoke-test.js
-      - name: Verify plans and standalone configs
-        run: |
-          for d in games/*/; do
-            test -f "$d/PLAN.md" || { echo "missing PLAN.md in $d"; exit 1; }
-            test -f "$d/vercel.json" || { echo "missing vercel.json in $d"; exit 1; }
-          done
-          for d in games-next/*/; do
-            test -f "$d/src/game.ts" || { echo "missing game.ts in $d"; exit 1; }
-          done
+      - name: Production build (Vercel equivalent)
+        run: npm run build
+      - name: Runtime smoke test
+        run: npm test

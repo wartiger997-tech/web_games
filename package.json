@@ -1,35 +1,30 @@
 {
   "name": "web-games-arcade",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Eleven HTML5 games — TypeScript + Vite + shared engine + Preact HUD + Next.js hub.",
+  "description": "Eleven HTML5 games — Next.js only, TypeScript, shared engine, Preact HUD.",
   "workspaces": [
     "packages/*",
-    "games-next/*",
     "apps/*"
   ],
   "scripts": {
     "dev": "npm run dev --workspace=@webgames/hub",
-    "dev:game": "npm run dev --workspace=@webgames/game-2048",
-    "build:games": "node scripts/build-games.mjs",
-    "build:hub": "npm run build --workspace=@webgames/hub",
-    "build": "npm run build:games && npm run build:hub",
+    "build": "npm run build --workspace=@webgames/hub",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "node scripts/smoke-test.js && npm run typecheck && npm run build:games && node scripts/smoke-next.mjs",
-    "split": "./scripts/split-repos.sh"
+    "test": "npm run typecheck && tsx scripts/smoke-next.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "htm": "^3.1.1",
-    "jsdom": "^25.0.1",
+    "jsdom": "^25.0.0",
     "next": "^16.0.0",
     "preact": "^10.25.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "typescript": "^5.7.0",
-    "vite": "^7.0.0"
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
   },
   "license": "Apache-2.0"
 }

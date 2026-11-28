@@ -1,4 +1,4 @@
-export { easeInCubic, easeOutCubic, easeInOutCubic, easeOutBack, lerp, damp, clamp } from './math.js';
+export { easeInCubic, easeOutCubic, easeInOutCubic, easeOutBack, lerp, damp, clamp } from './math';
 
 export type Easing = (t: number) => number;
 

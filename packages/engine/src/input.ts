@@ -1,4 +1,4 @@
-import type { Stage } from './canvas.js';
+import type { Stage } from './canvas';
 
 export interface PointerState {
   x: number;

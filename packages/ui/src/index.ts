@@ -1,6 +1,5 @@
 import { h, render } from 'preact';
 import htm from 'htm';
-import './theme.css';
 
 const html = htm.bind(h);
 

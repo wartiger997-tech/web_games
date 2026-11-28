@@ -1,4 +1,4 @@
-import { loadJSON, saveJSON } from './storage.js';
+import { loadJSON, saveJSON } from './storage';
 
 export interface ToneOptions {
   freq: number;
